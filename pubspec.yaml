@@ -36,6 +36,7 @@ dependencies:
   flutter_markdown_latex: ^0.3.3
   markdown: ^7.2.2
 
+  material_ui: any
 dev_dependencies:
   flutter_test:
     sdk: flutter

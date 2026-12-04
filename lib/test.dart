@@ -16,7 +16,7 @@ void m() {
 */
 
 // statefull widget named MyTest
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class MyTest extends StatefulWidget {
   const MyTest({super.key});

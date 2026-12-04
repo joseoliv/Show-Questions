@@ -3,16 +3,17 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_markdown_latex/flutter_markdown_latex.dart';
 import 'package:markdown/markdown.dart' as md;
+import 'package:flutter/material.dart' as flutter;
 
 const defaultIntervalSeconds = 60;
 var duracaoTotalQuestionario = 0;
 // ==========================================
-// MODELOS DE DADOS
+// DATA MODELS
 // ==========================================
 
 class QuestionOption {
@@ -22,8 +23,8 @@ class QuestionOption {
   QuestionOption({required this.letter, required this.option});
 }
 
-class Pergunta {
-  Pergunta({
+class Question {
+  Question({
     this.question = '',
     this.number = 0,
     this.optionList,
@@ -51,7 +52,7 @@ class Pergunta {
 }
 
 // ==========================================
-// EXCEÇÃO E ANALISADOR SINTÁTICO (PARSER)
+// PARSE EXCEPTION AND PARSER
 // ==========================================
 
 class ParseException implements Exception {
@@ -64,13 +65,13 @@ class ParseException implements Exception {
   String toString() => 'Linha $line: $message';
 }
 
-class PerguntaParser {
-  /// Analisa o texto seguindo a gramática:
-  /// Perguntas ::= Pergunta { Pergunta }
-  /// Pergunta  ::= \p [ "(" Num [, NumSeg] ")" ] Texto Alts
-  /// Alts      ::= Alt { NovaLinha Alt }
-  /// Alt       ::= [ * ] \i Texto
-  static List<Pergunta> parse(String content, int defaultDuration) {
+class QuestionParser {
+  /// Parses the text according to the grammar:
+  /// Questions ::= Question { Question }
+  /// Question  ::= \p [ "(" Value [, Duration] ")" ] Text Alternatives
+  /// Alternatives ::= Alternative { NewLine Alternative }
+  /// Alternative  ::= [ * ] \i Text
+  static List<Question> parse(String content, int defaultDuration) {
     duracaoTotalQuestionario = 0;
 
     content = content.replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '');
@@ -80,12 +81,12 @@ class PerguntaParser {
     }
 
     final rawLines = content.split(RegExp(r'\r?\n'));
-    final List<Pergunta> perguntas = [];
+    final List<Question> perguntas = [];
 
     int i = 0;
     final totalLines = rawLines.length;
 
-    // Ignora linhas em branco iniciais
+    // Skip initial blank lines
     while (i < totalLines && rawLines[i].trim().isEmpty) {
       i++;
     }
@@ -95,7 +96,7 @@ class PerguntaParser {
     }
 
     while (i < totalLines) {
-      // Ignora linhas em branco entre perguntas
+      // Skip blank lines between questions
       while (i < totalLines && rawLines[i].trim().isEmpty) {
         i++;
       }
@@ -111,7 +112,7 @@ class PerguntaParser {
         );
       }
 
-      // Processa o cabeçalho \p [ "(" Num [, NumSeg] ")" ]
+      // Parse the header \p [ "(" Value [, Duration] ")" ]
       String afterP = line.substring(2).trim();
       double value = 10.0;
       int duration = defaultDuration;
@@ -145,7 +146,7 @@ class PerguntaParser {
           );
         }
 
-        // Leitura de Num (real)
+        // Read the value (decimal)
         final parsedValue = double.tryParse(parts[0].trim());
         if (parsedValue == null) {
           throw ParseException(
@@ -155,7 +156,7 @@ class PerguntaParser {
         }
         value = parsedValue;
 
-        // Leitura de NumSeg (inteiro, opcional)
+        // Read the duration (optional integer)
         if (parts.length == 2) {
           final parsedDur = int.tryParse(parts[1].trim());
           if (parsedDur == null || parsedDur <= 0) {
@@ -178,17 +179,17 @@ class PerguntaParser {
         questionBuffer.writeln(questionFirstLine);
       }
 
-      i++; // Avança a linha do \p
+      i++; // Advance past the \p line
 
-      // Coleta o texto da pergunta até o primeiro \i
+      // Collect the question text up to the first \i
       while (i < totalLines) {
         final currentLine = rawLines[i];
         var trimmed = currentLine.trim();
 
-        // uma linha de opção, que começa com \i, pode ser precedida por um único *
-        // que indica a resposta correta. Elimine este *
+        // An option line beginning with \i may be prefixed by a single *
+        // to mark the correct answer. Remove the *
         if (trimmed.startsWith('*')) {
-          // elimine este * e continue a análise
+          // Remove the * and continue parsing
           trimmed = trimmed.substring(1).trim();
         }
 
@@ -221,7 +222,7 @@ class PerguntaParser {
         );
       }
 
-      // Coleta as alternativas da pergunta
+      // Collect the question's options
       final List<QuestionOption> options = [];
       int optionIndex = 0;
 
@@ -232,7 +233,7 @@ class PerguntaParser {
         final trimmed = currentLine.trim();
 
         if (trimmed.startsWith(r'\p')) {
-          break; // Início da próxima pergunta
+          break; // Start of the next question
         }
 
         bool isCorrectAnswer = trimmed.startsWith('*');
@@ -247,7 +248,7 @@ class PerguntaParser {
           }
           i++;
 
-          // Coleta linhas subsequentes da alternativa até o próximo \i ou \p
+          // Collect subsequent option lines up to the next \i or \p
           while (i < totalLines) {
             final nextLine = rawLines[i];
             final nextTrimmed = nextLine.trim();
@@ -291,7 +292,7 @@ class PerguntaParser {
           'A pergunta deve ter pelo menos uma alternativa iniciada com "\\i".',
         );
       }
-      var novaPergunta = Pergunta(
+      var novaPergunta = Question(
         question: questionText,
         number: perguntas.length + 1,
         optionList: options,
@@ -309,7 +310,7 @@ class PerguntaParser {
 }
 
 // ==========================================
-// APLICAÇÃO PRINCIPAL
+// MAIN APPLICATION
 // ==========================================
 
 void main() {
@@ -413,7 +414,7 @@ class AppSettings extends InheritedWidget {
 }
 
 // ==========================================
-// TELA INICIAL
+// HOME SCREEN
 // ==========================================
 
 class HomeScreen extends StatefulWidget {
@@ -428,7 +429,7 @@ class _HomeScreenState extends State<HomeScreen> {
     text: '$defaultIntervalSeconds',
   );
 
-  List<Pergunta>? _perguntas;
+  List<Question>? _perguntas;
   String? _loadedFileName;
   bool _isLoading = false;
 
@@ -443,10 +444,11 @@ class _HomeScreenState extends State<HomeScreen> {
     return (val != null && val > 0) ? val : defaultIntervalSeconds;
   }
 
-  // Escreve 'filename-respostas.txt' ao lado do arquivo original, com a letra correta de cada questão
+  // Write a file 'basename-respostas.txt' beside the original containing each
+  // question's correct answer letter
   Future<void> _writeAnswersFile(
     PlatformFile file,
-    List<Pergunta> parsed,
+    List<Question> parsed,
   ) async {
     final originalPath = file.path;
     if (originalPath == null) return;
@@ -490,11 +492,11 @@ class _HomeScreenState extends State<HomeScreen> {
         );
       }
 
-      // Decodificação garantida em UTF-8
+      // Decode the file contents as UTF-8
       final content = utf8.decode(file.bytes!);
 
-      // Executa a análise sintática
-      final parsed = PerguntaParser.parse(content, _intervalSeconds);
+      // Parse the file contents
+      final parsed = QuestionParser.parse(content, _intervalSeconds);
 
       await _writeAnswersFile(file, parsed);
 
@@ -647,7 +649,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         labelText: 'Intervalo (segundos)',
                         border: OutlineInputBorder(),
                         prefixIcon: Icon(Icons.timer_outlined),
-                        // helperText: 'Padrão caso a questão não defina NumSeg',
+                        // helperText: 'Default duration when the question does not specify one',
                       ),
                     ),
                     const SizedBox(height: 32),
@@ -674,7 +676,7 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 // ==========================================
-// WIDGET RENDERIZADOR DE MARKDOWN + LATEX
+// MARKDOWN + LATEX RENDERING WIDGET
 // ==========================================
 
 class MarkdownLatexText extends StatelessWidget {
@@ -685,16 +687,27 @@ class MarkdownLatexText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = baseTextStyle ?? Theme.of(context).textTheme.bodyLarge!;
+    final uiTheme = Theme.of(context);
+    final style = baseTextStyle ?? uiTheme.textTheme.bodyLarge!;
     final codeStyle = style.copyWith(
       fontSize: style.fontSize! * 1.1,
       fontWeight: FontWeight.w600,
     );
 
+    final markdownTheme = flutter.ThemeData(
+      textTheme: flutter.TextTheme(
+        bodyMedium: uiTheme.textTheme.bodyMedium,
+        bodyLarge: uiTheme.textTheme.bodyLarge,
+        headlineSmall: uiTheme.textTheme.headlineSmall,
+        titleLarge: uiTheme.textTheme.titleLarge,
+        titleMedium: uiTheme.textTheme.titleMedium,
+      ),
+    );
+
     return MarkdownBody(
       data: text,
       selectable: false,
-      styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context))
+      styleSheet: MarkdownStyleSheet.fromTheme(markdownTheme)
           .copyWith(p: style, code: codeStyle),
       builders: {'latex': LatexElementBuilder(textStyle: style)},
       extensionSet: md.ExtensionSet(
@@ -706,11 +719,11 @@ class MarkdownLatexText extends StatelessWidget {
 }
 
 // ==========================================
-// TELA DO REPRODUTOR DE PERGUNTAS
+// QUESTION PLAYER SCREEN
 // ==========================================
 
 class QuestionPlayerScreen extends StatefulWidget {
-  final List<Pergunta> perguntas;
+  final List<Question> perguntas;
   final int defaultDuration;
 
   const QuestionPlayerScreen({
@@ -985,7 +998,7 @@ class _QuestionPlayerScreenState extends State<QuestionPlayerScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // Card de Cabeçalho com Valor e Tempo
+                        // Header card with value and time
                         Card(
                           color: _isPaused
                               ? Theme.of(context).colorScheme.secondaryContainer
@@ -1097,7 +1110,7 @@ class _QuestionPlayerScreenState extends State<QuestionPlayerScreen> {
                         ),
                         const SizedBox(height: 16),
 
-                        // Enunciado da Pergunta
+                        // Question prompt
                         Card(
                           elevation: 2,
                           child: Padding(
@@ -1114,7 +1127,7 @@ class _QuestionPlayerScreenState extends State<QuestionPlayerScreen> {
                         ),
                         const SizedBox(height: 20),
 
-                        // Lista de Alternativas
+                        // List of options
                         if (current.optionList != null)
                           ...current.optionList!.map((opt) {
                             return Card(
