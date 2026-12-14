@@ -2,6 +2,13 @@
 
 A new Flutter project.
 
+## Blocos de código
+
+Use três crases em linhas separadas para exibir código em questões ou
+alternativas. As quebras de linha, a indentação e os comentários dentro do
+bloco são preservados. Também é possível informar a linguagem após a abertura,
+como em ` ```c `.
+
 ## Getting Started
 
 This project is a starting point for a Flutter application.

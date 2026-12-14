@@ -89,8 +89,10 @@ class QuestionParser {
   static List<Question> parse(String content, int defaultDuration) {
     duracaoTotalQuestionario = 0;
 
-    content = content.replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '');
-    content = content.replaceAll(RegExp(r'//.*'), '');
+    content = content.replaceAllMapped(
+      RegExp(r'```[\s\S]*?```|/\*[\s\S]*?\*/|//[^\r\n]*'),
+      (match) => match[0]!.startsWith('```') ? match[0]! : '',
+    );
 
     if (content.trim().isEmpty) {
       throw ParseException(1, 'O arquivo selecionado está vazio.');
@@ -708,6 +710,7 @@ class MarkdownLatexText extends StatelessWidget {
     final codeStyle = style.copyWith(
       fontSize: style.fontSize! * 1.1,
       fontWeight: FontWeight.w600,
+      fontFamily: 'monospace',
     );
 
     final markdownTheme = flutter.ThemeData(
@@ -721,13 +724,22 @@ class MarkdownLatexText extends StatelessWidget {
     );
 
     return MarkdownBody(
-      data: text,
+      data: text.replaceAllMapped(
+        RegExp(r'```([^\r\n]*?)```'),
+        (match) {
+          if ((match.start > 0 && text[match.start - 1] == '`') ||
+              (match.end < text.length && text[match.end] == '`')) {
+            return match[0]!;
+          }
+          return '\n```\n${match[1]}\n```\n';
+        },
+      ),
       selectable: false,
       styleSheet: MarkdownStyleSheet.fromTheme(markdownTheme)
           .copyWith(p: style, code: codeStyle),
       builders: {'latex': LatexElementBuilder(textStyle: style)},
       extensionSet: md.ExtensionSet(
-        [LatexBlockSyntax()],
+        [const md.FencedCodeBlockSyntax(), LatexBlockSyntax()],
         [LatexInlineSyntax()],
       ),
     );
