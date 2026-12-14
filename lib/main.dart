@@ -66,15 +66,31 @@ class ParseException implements Exception {
 }
 
 class QuestionParser {
-  /// Parses the text according to the grammar:
-  /// Questions ::= Question { Question }
-  /// Question  ::= \p [ "(" Value [, Duration] ")" ] Text Alternatives
-  /// Alternatives ::= Alternative { NewLine Alternative }
-  /// Alternative  ::= [ * ] \i Text
+  /*
+   Parses the text according to the grammar:
+
+   Questions ::= Question { Question }
+   Question  ::= \p [ "(" Value [, Duration] ")" ] Text Alternatives
+   Alternatives ::= Alternative { NewLine Alternative }
+   Alternative  ::= [ * ] \i Text
+
+   Questions is the start grammar rule, Text is a Markdown + LaTeX text, 
+   Value is a decimal number, Duration is an integer number of seconds, and NewLine is a line break. 
+   There may be blank lines as usual in programming languages. Comments follow the C-style syntax 
+   /* ... */ ou // till the end of the line. The asterisk
+   * is used to mark the correct answer, and it can only appear once per question. For example, 
+   \p Brasil tem este nome por que:
+   \i este é o nome de uma ilha européia
+   *\i este nome vem de uma árvore que era muito comum na região
+   \i este é o nome do descobridor da região
+   \i o som de "brasil" lembra o som de uma palavra indígena que significa "terra vermelha"
+  */
+
   static List<Question> parse(String content, int defaultDuration) {
     duracaoTotalQuestionario = 0;
 
     content = content.replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '');
+    content = content.replaceAll(RegExp(r'//.*'), '');
 
     if (content.trim().isEmpty) {
       throw ParseException(1, 'O arquivo selecionado está vazio.');
@@ -939,6 +955,7 @@ class _QuestionPlayerScreenState extends State<QuestionPlayerScreen> {
   Widget build(BuildContext context) {
     final settings = AppSettings.of(context);
     final current = widget.perguntas[_currentIndex];
+
     final progress = _totalDuration > 0
         ? (_remainingSeconds / _totalDuration).clamp(0.0, 1.0)
         : 0.0;
@@ -1199,3 +1216,5 @@ class _QuestionPlayerScreenState extends State<QuestionPlayerScreen> {
     );
   }
 }
+
+
